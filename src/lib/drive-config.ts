@@ -104,3 +104,18 @@ export function getUniqueKeyFields(endpoint: string): string[] {
 
   return keyMappings[endpointName] || ['kode_rup']; // Default to kode_rup
 }
+
+/**
+ * Get a sanitized table/identifier name for a given endpoint
+ * Used for logging, display, and reference in MySQL context
+ * @param endpoint The API endpoint path
+ * @returns A sanitized identifier string
+ */
+export function getTableName(endpoint: string): string {
+  // Extract meaningful parts: /v1/rup/master-satker → v1_rup_master_satker
+  const cleaned = endpoint
+    .replace(/^\//, '') // Remove leading slash
+    .replace(/\//g, '_') // Replace slashes with underscores
+    .replace(/-/g, '_'); // Replace hyphens with underscores
+  return cleaned;
+}

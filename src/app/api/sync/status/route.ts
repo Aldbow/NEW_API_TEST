@@ -5,8 +5,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { getAllSyncStates, getScheduleConfig, getSyncState, updateSyncState, resetSyncState } from '@/lib/sync-state';
-import { getFileInfo } from '@/lib/excel-service';
+import { getAllSyncStates, getScheduleConfig, getSyncState, updateSyncState, resetSyncState, getRecordInfo } from '@/lib/db-service';
 import { ENDPOINTS } from '@/lib/constants';
 
 export async function GET(request: Request) {
@@ -19,7 +18,7 @@ export async function GET(request: Request) {
         // If specific endpoint requested
         if (endpoint && year) {
             const state = await getSyncState(endpoint, year);
-            const fileInfo = await getFileInfo(endpoint, year);
+            const fileInfo = await getRecordInfo(endpoint, year);
             const schedule = await getScheduleConfig();
 
             // If state says we have records but file doesn't exist, reset state
@@ -57,7 +56,7 @@ export async function GET(request: Request) {
             const verifiedYears = await Promise.all(
                 years.map(async (y) => {
                     const state = endpointStates[y];
-                    const fileInfo = await getFileInfo(ep.value, y);
+                    const fileInfo = await getRecordInfo(ep.value, y);
 
                     // If file doesn't exist but state has records, reset
                     if (verifyFiles && state?.totalRecords && !fileInfo.exists) {

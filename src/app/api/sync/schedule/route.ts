@@ -8,8 +8,7 @@ import {
     getScheduleConfig,
     updateScheduleConfig,
     isScheduledSyncDue,
-    getAllSyncStates,
-} from '@/lib/sync-state';
+} from '@/lib/db-service';
 import { ENDPOINTS } from '@/lib/constants';
 
 // GET - Get current schedule config

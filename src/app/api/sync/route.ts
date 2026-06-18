@@ -4,8 +4,8 @@
  */
 
 import { NextResponse } from 'next/server';
-import { getSyncState, updateSyncState, ensureEndpointFolder } from '@/lib/sync-state';
-import { appendToExcel, overwriteExcel, getFileInfo, deleteDataFile } from '@/lib/excel-service';
+import { getSyncState, updateSyncState, ensureEndpointFolder } from '@/lib/db-service';
+import { upsertRecords, replaceRecords, getRecordInfo, deleteRecords } from '@/lib/db-service';
 import { getFilePath } from '@/lib/drive-config';
 
 export const dynamic = 'force-dynamic';
@@ -130,7 +130,7 @@ export async function POST(request: Request) {
 
         if (forceOverwrite) {
             console.log(`Force Overwrite requested. Deleting existing file and state for ${endpoint} ${year}`);
-            await deleteDataFile(endpoint, year);
+            await deleteRecords(endpoint, year);
             await updateSyncState(endpoint, year, { lastCursor: null, totalRecords: 0, filePath: '' });
         }
 
@@ -138,7 +138,7 @@ export async function POST(request: Request) {
         const currentState = await getSyncState(endpoint, year);
 
         // Check if file actually exists - if not, reset sync state
-        const fileInfo = await getFileInfo(endpoint, year);
+        const fileInfo = await getRecordInfo(endpoint, year);
         let currentCursor: string | null = null;
         let finalVerification: 'verified' | 'mismatch' | 'unchecked' = 'unchecked';
 
@@ -253,17 +253,17 @@ export async function POST(request: Request) {
             // For Legacy + Complete Fetch, use Overwrite to ensure no duplicates
             if (isLegacy && isComplete) {
                 console.log('Legacy Endpoint + Full Fetch detected: Using Overwrite Strategy');
-                excelResult = await overwriteExcel(endpoint, year, accumulatedData);
+                excelResult = await replaceRecords(endpoint, year, accumulatedData);
             } else {
                 if (isLegacy && !isComplete) {
                     console.warn('Legacy sync incomplete! Falling back to Append Strategy.');
                 }
-                const res = await appendToExcel(endpoint, year, accumulatedData);
+                const res = await upsertRecords(endpoint, year, accumulatedData);
                 excelResult = res;
             }
 
             if (!excelResult.success) {
-                throw new Error(excelResult.error || 'Failed to append to Excel');
+                throw new Error(excelResult.error || 'Failed to save to database');
             }
 
             totalNewRecords = excelResult.newRecords;
@@ -280,7 +280,7 @@ export async function POST(request: Request) {
 
             // Final verification logic
             if (isComplete) {
-                const finalFileCheck = await getFileInfo(endpoint, year, false);
+                const finalFileCheck = await getRecordInfo(endpoint, year, false);
                 if (finalFileCheck.recordCount === newState.totalRecords) {
                     finalVerification = 'verified';
                 } else {
@@ -294,7 +294,7 @@ export async function POST(request: Request) {
         }
 
         // Get final file info (using fastMode=false since we need exact record count for verification)
-        const finalFileInfo = await getFileInfo(endpoint, year, false);
+        const finalFileInfo = await getRecordInfo(endpoint, year, false);
 
         // If we didn't verify inside the loop (e.g. maxPages hit), verify now
         if (finalVerification === 'unchecked' && isComplete) {
@@ -346,7 +346,7 @@ export async function GET(request: Request) {
 
     try {
         const state = await getSyncState(endpoint, year);
-        const fileInfo = await getFileInfo(endpoint, year);
+        const fileInfo = await getRecordInfo(endpoint, year);
 
         return NextResponse.json({
             endpoint,
